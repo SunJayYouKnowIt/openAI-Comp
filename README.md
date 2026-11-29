@@ -1,5 +1,38 @@
 <img width="3840" height="1280" alt="1920x640-discord" src="https://github.com/user-attachments/assets/90607b26-171f-476a-90ae-69b9dbb7cb30" />
 
+
+# My Parameter Golf Entry
+
+This is my fork of OpenAI's Parameter Golf challenge (March–April 2026). The goal was to train the best language model that fits in a 16 MB artifact and trains in under 10 minutes on 8×H100 GPUs. Models are scored in bits per byte on the FineWeb validation set, where lower is better.
+
+## Results
+
+| Run | val_bpb | Artifact size | Training steps |
+|---|---|---|---|
+| Baseline (reproduced) | 1.2244 | 15.86 MB | 13,780 |
+| My best run | 1.1426 | 15.68 MB | 6,713 |
+
+My best configuration improved on the baseline by about 6.7%. Two runs of it landed within 0.0002 bpb of each other. Full logs are in [runs.md](runs.md).
+
+## What I tried
+
+- int6 quantization with zstd compression, to fit a larger model under 16 MB
+- Stochastic weight averaging across 24 checkpoints
+- Sliding-window evaluation (stride 64)
+- Depth recurrence and SmearGate experiments (`train_gpt_recurrence_int6.py`)
+
+## What I would do differently
+
+- **Verify each change before adding the next.** The progressive attention-window schedule in my recurrence script was never applied, because every layer's window is forced to `None`. The logged layer count also doesn't match what the model actually runs (12 vs. 15 layer passes). Changing one thing per run, and checking that it took effect, would have caught both.
+- **Redesign the recurrence.** My version loops the final layer from the first training step with fully shared weights, plus some ad hoc extra passes. The first recurrence entry accepted onto the leaderboard waited until mid-training to turn recurrence on, looped middle layers instead, and partially untied the repeated MLPs.
+- **Account for step time.** Under a fixed 10-minute cap, every extra layer pass costs training steps. My best runs completed about half the baseline's steps. I should have tracked time per step and compared configurations at equal training time.
+- **Try stronger quantization.** Later records used GPTQ-style post-training quantization. Saving bytes that way would have left room for a bigger model.
+- **Aim past the current record.** My best score roughly tied the top of the leaderboard from the week I forked, but the leaderboard moved well beyond that. New records also needed a clear, statistically significant margin.
+- **Log configurations, not just results.** `runs.md` records scores but not which script or settings produced them, which made this review harder.
+
+---
+
+*The original challenge README from openai/parameter-golf follows below.*
 <br>
 <br>
 
